@@ -1,0 +1,74 @@
+// Flood Monitoring System
+// Sensors: Ultrasonic (HC-SR04), Rain sensor
+// Outputs: Buzzer + LED alarm
+
+// Pin definitions
+const int TRIG_PIN = 2;
+const int ECHO_PIN = 3;
+const int RAIN_PIN = A0;
+const int BUZZER_PIN = 8;
+const int LED_PIN = 9;
+
+// Thresholds
+const float CRITICAL_WATER_DISTANCE_CM = 20.0; // alarm if water is closer than 20 cm
+const int RAIN_THRESHOLD = 500; // adjust by testing dry vs wet
+
+// Function to measure water level distance
+float readUltrasonicCM() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000); // 30ms timeout
+  if (duration == 0) return -1; // no reading
+  return (duration / 2.0) * 0.0343; // cm
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(LED_PIN, LOW);
+
+  Serial.println("Flood Monitoring System Started...");
+}
+
+void loop() {
+  // Read sensors
+  float distance = readUltrasonicCM();
+  int rainValue = analogRead(RAIN_PIN);
+
+  // Print sensor values
+  Serial.print("Water Distance: ");
+  if (distance < 0) Serial.print("No reading");
+  else Serial.print(distance, 1);
+  Serial.print(" cm | Rain Value: ");
+  Serial.println(rainValue);
+
+  // Check conditions
+  bool floodRisk = false;
+
+  if (distance > 0 && distance <= CRITICAL_WATER_DISTANCE_CM) {
+    floodRisk = true;  // water too close
+  }
+  if (rainValue < RAIN_THRESHOLD) { 
+    floodRisk = true;  // heavy rain detected
+  }
+
+  // Trigger alarm if risk detected
+  if (floodRisk) {
+    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, HIGH);
+    Serial.println("⚠️ ALERT: Possible Flood Risk!");
+  } else {
+    digitalWrite(LED_PIN, LOW);
+    digitalWrite(BUZZER_PIN, LOW);
+  }
+
+  delay(2000); // 2 sec interval
+}
